@@ -1,0 +1,523 @@
+{
+  "name": "Yalın Hızlı Değerlendirme",
+  "nodes": [
+    {
+      "id": "webhook",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "hizli-degerlendirme",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "https://yalin-dunya.com"
+        }
+      },
+      "webhookId": "hizli-degerlendirme-webhook"
+    },
+    {
+      "id": "validate",
+      "name": "Doğrula ve Anti-Spam",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "language": "javaScript",
+        "jsCode": "// --- Dogrula ve Anti-Spam ---\n// Beklenen istek govdesi (on yuzden gelen): { email, company, kvkkConsent, newsletterConsent, website(honeypot), answers, submittedAt }\nconst item = $input.first().json;\nconst body = item.body || item;\nconst headers = item.headers || {};\n\nconst ALLOWED_ORIGIN_SUBSTRING = \"yalin-dunya.com\"; // KURULUM.md: gerekirse degistirin\n\nfunction isValidEmail(v) {\n  return typeof v === \"string\" && /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(v);\n}\n\nconst origin = (headers.origin || headers.referer || \"\").toString();\nconst originOk = origin.indexOf(ALLOWED_ORIGIN_SUBSTRING) !== -1;\n\nconst honeypotFilled = !!(body.website && String(body.website).trim().length > 0);\n\nconst email = (body.email || \"\").toString().trim().toLowerCase();\nconst emailOk = isValidEmail(email);\n\nconst kvkkOk = body.kvkkConsent === true;\n\nconst answers = body.answers && typeof body.answers === \"object\" ? body.answers : {};\nconst answersCount = Object.keys(answers).length;\nconst answersOk = answersCount > 0 && answersCount <= 42;\n\nconst isValid = originOk && !honeypotFilled && emailOk && kvkkOk && answersOk;\n\nlet reason = \"\";\nif (!originOk) reason = \"origin_not_allowed\";\nelse if (honeypotFilled) reason = \"honeypot\";\nelse if (!emailOk) reason = \"invalid_email\";\nelse if (!kvkkOk) reason = \"kvkk_not_accepted\";\nelse if (!answersOk) reason = \"invalid_answers\";\n\nreturn [{\n  json: {\n    isValid,\n    reason,\n    email,\n    company: (body.company || \"\").toString().trim().slice(0, 200) || null,\n    kvkkConsent: kvkkOk,\n    newsletterConsent: body.newsletterConsent === true,\n    answers,\n    submittedAt: body.submittedAt || new Date().toISOString(),\n  },\n}];"
+      }
+    },
+    {
+      "id": "if_valid",
+      "name": "Geçerli mi?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-valid",
+              "leftValue": "={{$json.isValid}}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "respond_rejected",
+      "name": "Yanıt - Sessizce Reddet",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        660,
+        140
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"ok\": true } }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "get_recent",
+      "name": "Son Başvuruları Getir",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        660,
+        -140
+      ],
+      "notes": "n8n Data Table (veya n8n sürümünüz desteklemiyorsa Google Sheets/Airtable ile değiştirin). Tablo: hizli_basvurular. Filtre: email = {{$json.email}}. Bkz. KURULUM.md.",
+      "parameters": {
+        "operation": "getRows",
+        "tableId": "hizli_basvurular",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "email",
+              "condition": "eq",
+              "keyValue": "={{$json.email}}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "rate_limit",
+      "name": "Hız Sınırı Kontrolü",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        -140
+      ],
+      "parameters": {
+        "language": "javaScript",
+        "jsCode": "// --- Hiz Siniri Kontrolu ---\n// Onceki node: \"Son Basvurulari Getir\" (Data Table / tablo), ayni e-posta icin filtrelenmis satirlari dondurur.\n// Bu node, 24 saat icinde ayni adrese zaten gonderim yapilmis mi kontrol eder.\nconst RESEND_LIMIT_HOURS = 24;\nconst current = $('Dogrula ve Anti-Spam').first().json;\n\nconst rows = $input.all().map((i) => i.json);\nconst now = Date.now();\nlet recentlySent = false;\n\nfor (const row of rows) {\n  const createdAtRaw = row.createdAt || row.submittedAt || row.CreatedAt;\n  if (!createdAtRaw) continue;\n  const createdAt = new Date(createdAtRaw).getTime();\n  if (!isNaN(createdAt) && now - createdAt < RESEND_LIMIT_HOURS * 60 * 60 * 1000) {\n    recentlySent = true;\n    break;\n  }\n}\n\nreturn [{\n  json: Object.assign({}, current, { withinResendLimit: recentlySent }),\n}];"
+      }
+    },
+    {
+      "id": "if_rate_limited",
+      "name": "Son 24 Saatte Gönderilmiş mi?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        -140
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-ratelimited",
+              "leftValue": "={{$json.withinResendLimit}}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "respond_rate_limited",
+      "name": "Yanıt - Zaten Gönderildi",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        1320,
+        60
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"ok\": true } }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "scoring",
+      "name": "Puanları Yeniden Hesapla",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        -260
+      ],
+      "parameters": {
+        "language": "javaScript",
+        "jsCode": "// --- Puanlari Sunucu Tarafinda Yeniden Hesapla ---\n// hizli/js/scoring.js + hizli/js/data.js ile AYNI mantik (elle senkron tutun).\nconst CATEGORIES = [{\"id\":\"yonetim\",\"no\":1,\"title\":\"Yönetim\",\"questions\":[{\"no\":\"1.1\",\"target\":3},{\"no\":\"1.4\",\"target\":3}]},{\"id\":\"standart-is\",\"no\":2,\"title\":\"Standart İş\",\"questions\":[{\"no\":\"2.1\",\"target\":2},{\"no\":\"2.2\",\"target\":2}]},{\"id\":\"gorsel-yonetim\",\"no\":3,\"title\":\"Görsel Yönetim\",\"questions\":[{\"no\":\"3.2\",\"target\":4},{\"no\":\"3.7\",\"target\":2}]},{\"id\":\"surekli-gelisim-egitim\",\"no\":4,\"title\":\"Sürekli Gelişim Eğitim\",\"questions\":[{\"no\":\"4.2\",\"target\":2},{\"no\":\"4.6\",\"target\":2}]},{\"id\":\"cekme-sistemi\",\"no\":5,\"title\":\"Çekme Sistemi\",\"questions\":[{\"no\":\"5.1\",\"target\":2},{\"no\":\"5.4\",\"target\":2}]},{\"id\":\"ds-lojistik\",\"no\":6,\"title\":\"Dış Lojistik\",\"questions\":[{\"no\":\"6.1\",\"target\":3},{\"no\":\"6.2\",\"target\":2}]},{\"id\":\"depo-yonetimi\",\"no\":7,\"title\":\"Depo Yönetimi\",\"questions\":[{\"no\":\"7.1\",\"target\":3},{\"no\":\"7.2\",\"target\":3}]},{\"id\":\"tedarikci-secimi-yonetimi\",\"no\":8,\"title\":\"Tedarikçi Seçimi Yönetimi\",\"questions\":[{\"no\":\"8.1\",\"target\":2},{\"no\":\"8.4\",\"target\":2}]},{\"id\":\"yerinde-kalite\",\"no\":9,\"title\":\"Yerinde Kalite\",\"questions\":[{\"no\":\"9.1\",\"target\":2},{\"no\":\"9.2\",\"target\":2}]},{\"id\":\"surekli-iyilestirme\",\"no\":10,\"title\":\"Sürekli İyileştirme\",\"questions\":[{\"no\":\"10.1\",\"target\":2},{\"no\":\"10.3\",\"target\":2}]},{\"id\":\"problem-cozme\",\"no\":11,\"title\":\"Problem Çözme\",\"questions\":[{\"no\":\"11.1\",\"target\":3},{\"no\":\"11.2\",\"target\":4}]},{\"id\":\"bakm\",\"no\":12,\"title\":\"Bakım\",\"questions\":[{\"no\":\"12.1\",\"target\":2},{\"no\":\"12.6\",\"target\":2}]},{\"id\":\"organizasyon-ve-ik\",\"no\":13,\"title\":\"Organizasyon ve IK\",\"questions\":[{\"no\":\"13.1\",\"target\":3},{\"no\":\"13.5\",\"target\":2}]},{\"id\":\"is-guvenligi\",\"no\":14,\"title\":\"İş Güvenliği\",\"questions\":[{\"no\":\"14.1\",\"target\":4},{\"no\":\"14.3\",\"target\":4}]},{\"id\":\"toplant-ve-raporlama\",\"no\":15,\"title\":\"Toplantı ve Raporlama\",\"questions\":[{\"no\":\"15.3\",\"target\":4},{\"no\":\"15.5\",\"target\":4}]},{\"id\":\"cevre-ve-enerji-yonetimi\",\"no\":16,\"title\":\"Çevre ve Enerji Yönetimi\",\"questions\":[{\"no\":\"16.1\",\"target\":4},{\"no\":\"16.5\",\"target\":3}]},{\"id\":\"erken-ekipman-yonetimi\",\"no\":17,\"title\":\"Erken Ekipman Yönetimi\",\"questions\":[{\"no\":\"17.1\",\"target\":2},{\"no\":\"17.2\",\"target\":2}]},{\"id\":\"performans-yonetimi\",\"no\":18,\"title\":\"Performans Yönetimi\",\"questions\":[{\"no\":\"18.1\",\"target\":4},{\"no\":\"18.4\",\"target\":3}]},{\"id\":\"proje-ve-zaman-yonetimi\",\"no\":19,\"title\":\"Proje ve Zaman Yönetimi\",\"questions\":[{\"no\":\"19.1\",\"target\":4},{\"no\":\"19.6\",\"target\":2}]},{\"id\":\"stratejik-planlama\",\"no\":20,\"title\":\"Stratejik Planlama\",\"questions\":[{\"no\":\"20.5\",\"target\":3},{\"no\":\"20.6\",\"target\":2}]},{\"id\":\"urun-gelistirme\",\"no\":21,\"title\":\"Ürün Geliştirme\",\"questions\":[{\"no\":\"21.1\",\"target\":4},{\"no\":\"21.3\",\"target\":3}]}];\n\nfunction isScorable(v) { return typeof v === \"number\" && isFinite(v); }\n\nfunction computeCategoryScore(questions, answers) {\n  const scored = [];\n  questions.forEach((q) => {\n    const v = answers[q.no];\n    if (isScorable(v)) scored.push({ value: v, target: q.target });\n  });\n  if (scored.length === 0) return { avg: null, targetAvg: null, gap: null, scoredCount: 0 };\n  const avg = scored.reduce((s, x) => s + x.value, 0) / scored.length;\n  const targetAvg = scored.reduce((s, x) => s + x.target, 0) / scored.length;\n  return { avg, targetAvg, gap: targetAvg - avg, scoredCount: scored.length };\n}\n\nfunction computeResult(categories, answers) {\n  const perCategory = categories.map((cat) => {\n    const stats = computeCategoryScore(cat.questions, answers);\n    return Object.assign({ id: cat.id, no: cat.no, title: cat.title }, stats);\n  });\n  const scoredCats = perCategory.filter((c) => c.avg !== null);\n  const overallScore = scoredCats.length ? scoredCats.reduce((s, c) => s + c.avg, 0) / scoredCats.length : null;\n  const overallTarget = scoredCats.length ? scoredCats.reduce((s, c) => s + c.targetAvg, 0) / scoredCats.length : null;\n  const weakest = scoredCats\n    .slice()\n    .sort((a, b) => (a.avg !== b.avg ? a.avg - b.avg : b.gap - a.gap))\n    .slice(0, 3);\n  return { perCategory, overallScore, overallTarget, weakest3: weakest };\n}\n\nconst current = $input.first().json;\nconst result = computeResult(CATEGORIES, current.answers || {});\n\nreturn [{ json: Object.assign({}, current, { scoring: result }) }];"
+      }
+    },
+    {
+      "id": "save_row",
+      "name": "Başvuruyu Kaydet",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        1540,
+        -260
+      ],
+      "notes": "Tablo: hizli_basvurular. Sütunlar: email, company, kvkkConsent, newsletterConsent, overallScore, weakestTitles, answersJson, createdAt.",
+      "parameters": {
+        "operation": "insert",
+        "tableId": "hizli_basvurular",
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "email": "={{$json.email}}",
+            "company": "={{$json.company}}",
+            "kvkkConsent": "={{$json.kvkkConsent}}",
+            "newsletterConsent": "={{$json.newsletterConsent}}",
+            "overallScore": "={{$json.scoring.overallScore}}",
+            "weakestTitles": "={{$json.scoring.weakest3.map(c => c.title).join(', ')}}",
+            "answersJson": "={{JSON.stringify($json.answers)}}",
+            "createdAt": "={{$json.submittedAt}}"
+          }
+        }
+      }
+    },
+    {
+      "id": "report_html",
+      "name": "Rapor HTML Oluştur",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        -260
+      ],
+      "parameters": {
+        "language": "javaScript",
+        "jsCode": "// --- Rapor HTML Olustur ---\n// NOT: Bu node, hizli/email-rapor-sablonu.html dosyasinin bir KOPYASINI icerir.\n// O dosyayi degistirirseniz bu string'i de elle guncelleyin (n8n Code node'u\n// depodaki dosyayi calisirken okuyamaz).\nconst ONERILER = {\"yonetim\":[\"Üst yönetim için aylık düzenli bir gemba yürüyüşü takvimi oluşturun ve takip edin.\",\"Şirket hedeflerini her bölümde görünür bir panoya asıp aylık gözden geçirme toplantısı planlayın.\"],\"standart-is\":[\"En sık tekrarlanan 3 operasyon için yazılı, görsel standart iş talimatı hazırlayın.\",\"Operatörlerle birlikte mevcut iş adımlarını gözden geçirip gereksiz hareketleri işaretleyin.\"],\"gorsel-yonetim\":[\"Üretim alanına günlük hedef ve gerçekleşen değerleri gösteren bir pano kurup vardiya başında kısa bir toplantı yapın.\",\"Bir pilot alanda 5S uygulamasını başlatıp öncesi ve sonrası fotoğraflarla takip edin.\"],\"surekli-gelisim-egitim\":[\"Çalışan başına yıllık eğitim saati hedefi belirleyip basit bir tabloda takip edin.\",\"Kritik operasyonlar için bir çoklu beceri (multi-skill) matrisi oluşturun.\"],\"cekme-sistemi\":[\"En çok sorun yaşanan bir hat için basit bir kanban kart denemesi başlatın.\",\"Operatörlere kanban mantığını anlatan kısa bir oryantasyon eğitimi planlayın.\"],\"ds-lojistik\":[\"En kritik 3 hammadde için gerçek tüketime dayalı sipariş miktarı hesaplama yöntemine geçin.\",\"Tedarikçilerle teslim zamanlarını yazılı olarak netleştirip bir takip tablosuna işleyin.\"],\"depo-yonetimi\":[\"Depoda yürüyüş yollarını ve malzeme alanlarını bantlayıp görsel olarak sınırlandırın.\",\"Kritik malzemeler için min-max stok seviyesi belirleyip basit bir uyarı mekanizması kurun.\"],\"tedarikci-secimi-yonetimi\":[\"Tedarikçi seçiminde kullanılacak temel kriterleri (kalite, fiyat, termin, iletişim) yazılı hale getirin.\",\"En kritik 3 tedarikçiyle iletişim ve sevkiyat protokolünü yazılı olarak netleştirin.\"],\"yerinde-kalite\":[\"Hat yakınına günlük hurda ve iade oranının görüldüğü basit bir kalite panosu asın.\",\"Operatörlerin hata gördüğünde hattı durdurabileceği basit bir uyarı (andon) yöntemi tanımlayın.\"],\"surekli-iyilestirme\":[\"Haftalık 30 dakikalık küçük bir kaizen veya öneri toplantısı başlatın.\",\"Çalışan önerilerini toplayacağınız basit bir öneri kutusu veya form oluşturun.\"],\"problem-cozme\":[\"Ekibe temel bir problem çözme aracı (5 Neden veya basit PDCA) için kısa bir eğitim verin.\",\"Tekrar eden problemleri kaydedeceğiniz bir takip listesi oluşturun.\"],\"bakm\":[\"Operatörler için günlük temizlik ve kontrol listesi (otonom bakım) hazırlayıp uygulamaya başlayın.\",\"Planlı bakım takvimi oluşturup gerçekleşme oranını aylık olarak takip edin.\"],\"organizasyon-ve-ik\":[\"Kritik pozisyonlar için güncel görev tanımlarını yazılı hale getirin.\",\"Rotasyon ve terfi kriterlerini netleştirip çalışanlarla paylaşın.\"],\"is-guvenligi\":[\"Yasal zorunlu iş güvenliği eğitimlerinin tamamlanma oranını bir tabloda takip edin.\",\"En riskli 3 alan için basit bir risk analizi yapıp aksiyonları yazılı hale getirin.\"],\"toplant-ve-raporlama\":[\"Düzenli yapılan toplantıların listesini çıkarıp her birinin amacını ve süresini netleştirin.\",\"Standart bir toplantı tutanağı formu hazırlayıp tüm ekiplere tanıtın.\"],\"cevre-ve-enerji-yonetimi\":[\"Şirketin çevre ve enerji konusundaki mevcut uygulamalarını kısa bir politika metni haline getirin.\",\"En çok enerji tüketen 2-3 ekipmanı belirleyip tüketimlerini izlemeye başlayın.\"],\"erken-ekipman-yonetimi\":[\"Yeni ekipman alımlarında üretim, bakım ve tasarımın birlikte karar verdiği basit bir onay adımı ekleyin.\",\"Ekipman seçiminde alım fiyatıyla birlikte yaşam döngüsü maliyetini de değerlendiren bir kontrol listesi oluşturun.\"],\"performans-yonetimi\":[\"Şirket hedeflerini departman hedeflerine bölüp her departmanın takip edeceği 2-3 gösterge belirleyin.\",\"Bireysel performans değerlendirme kriterlerini yazılı hale getirip çalışanlarla paylaşın.\"],\"proje-ve-zaman-yonetimi\":[\"Projeler için ortak kullanılacak basit bir proje takip şablonu (Excel veya pano) oluşturun.\",\"Tamamlanan her projeden sonra kısa bir öğrenilen dersler notu almayı standart hale getirin.\"],\"stratejik-planlama\":[\"Yıllık strateji hedeflerini bütçeyle birlikte tek bir sayfada özetleyin.\",\"Departman stratejilerinin şirket stratejisiyle uyumunu gözden geçirecek bir toplantı planlayın.\"],\"urun-gelistirme\":[\"Ürün geliştirme sürecindeki adımları basit bir akış şeması haline getirin.\",\"Müşteri geri bildirimlerini toplayacağınız standart bir yöntem (form veya görüşme notu) oluşturun.\"]};\n// TASLAK ONERILER - yayindan once ONERILER.md'de Tulay Tek onayindan gecmelidir.\n\nconst TEMPLATE = `<!--\n  Yalın Hızlı Değerlendirme - e-posta rapor şablonu.\n\n  Bu bir n8n \"şablon\" dosyasıdır: {{ciftSuslu}} yer tutucuları n8n akışındaki\n  \"Rapor HTML Oluştur\" Code node'u tarafından düz metin değiştirme (string replace)\n  ile doldurulur. n8n'in kendi {{$json...}} ifade sözdizimi KULLANILMAMIŞTIR;\n  bunun yerine bu dosyanın tamamı bir JS template-literal olarak okunup\n  yer tutucular JS ile değiştirilir (bkz. KURULUM.md, Adım: \"Rapor HTML Oluştur\").\n\n  E-posta istemcileri CSS flex/grid desteklemediği ve <style> bloklarını\n  bazen yok saydığı için burada bilerek tablo tabanlı, satır-içi (inline)\n  stil kullanılmıştır. Ziyaretçinin yazdığı serbest metin (firma adı dışında)\n  bu şablona HAM HTML olarak basılmaz; n8n tarafında kaçışlanmış (escaped)\n  metin olarak geçirilir (bkz. KURULUM.md / n8n JSON'daki ilgili not).\n-->\n<!doctype html>\n<html lang=\"tr\">\n<head>\n<meta charset=\"UTF-8\" />\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n<title>Yalın Hızlı Değerlendirme Raporu</title>\n</head>\n<body style=\"margin:0; padding:0; background-color:#0B1426; font-family:Arial, Helvetica, sans-serif;\">\n<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"background-color:#0B1426; padding:24px 0;\">\n  <tr>\n    <td align=\"center\">\n      <table role=\"presentation\" width=\"600\" cellpadding=\"0\" cellspacing=\"0\" style=\"max-width:600px; width:100%; background-color:#0B1426;\">\n\n        <!-- Üst bant -->\n        <tr>\n          <td style=\"padding:0 20px 16px;\">\n            <span style=\"color:#FFC93C; font-weight:800; font-size:14px; letter-spacing:0.04em; text-transform:uppercase;\">Yalın Dünya</span>\n          </td>\n        </tr>\n\n        <!-- Başlık kartı -->\n        <tr>\n          <td style=\"background-color:#1C2D52; border-radius:16px; padding:28px 24px;\">\n            <h1 style=\"margin:0 0 8px; color:#FFFFFF; font-size:22px; font-weight:800;\">Hızlı Değerlendirme Raporunuz</h1>\n            <p style=\"margin:0; color:#B8C2D4; font-size:14px; line-height:1.5;\">\n              {{firmaSelamlama}} {{tarih}} tarihinde tamamladığınız ücretsiz ön değerlendirmenin\n              sonuçları aşağıdadır. Bu rapor kendi beyanınıza dayanan bir ön değerlendirmedir,\n              bağımsız bir denetim yerine geçmez.\n            </p>\n          </td>\n        </tr>\n\n        <tr><td style=\"height:16px; line-height:16px;\">&nbsp;</td></tr>\n\n        <!-- Genel puan -->\n        <tr>\n          <td style=\"background-color:#1C2D52; border-radius:16px; padding:24px; text-align:center;\">\n            <p style=\"margin:0 0 6px; color:#B8C2D4; font-size:12px; text-transform:uppercase; letter-spacing:0.05em; font-weight:700;\">Genel Puanınız</p>\n            <p style=\"margin:0; color:#FFC93C; font-size:40px; font-weight:800;\">{{genelPuan}} <span style=\"color:#B8C2D4; font-size:18px; font-weight:400;\">/ 4 (hedef {{genelHedef}})</span></p>\n          </td>\n        </tr>\n\n        <tr><td style=\"height:16px; line-height:16px;\">&nbsp;</td></tr>\n\n        <!-- Radar grafiği -->\n        <tr>\n          <td style=\"background-color:#1C2D52; border-radius:16px; padding:24px; text-align:center;\">\n            <p style=\"margin:0 0 14px; color:#FFFFFF; font-size:15px; font-weight:700;\">21 Başlık - Puan Haritanız</p>\n            <img src=\"{{radarImgUrl}}\" width=\"460\" alt=\"21 konu başlığının puan radar grafiği\" style=\"max-width:100%; height:auto; border-radius:8px; background-color:#1C2D52;\" />\n            <p style=\"margin:12px 0 0; color:#B8C2D4; font-size:11px;\">Grafikte yalnızca verdiğiniz puanlar yer alır.</p>\n          </td>\n        </tr>\n\n        <tr><td style=\"height:16px; line-height:16px;\">&nbsp;</td></tr>\n\n        <!-- 21 başlık tablosu -->\n        <tr>\n          <td style=\"background-color:#1C2D52; border-radius:16px; padding:24px;\">\n            <p style=\"margin:0 0 14px; color:#FFFFFF; font-size:15px; font-weight:700;\">21 Başlığın Tam Tablosu</p>\n            <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"font-size:13px; color:#B8C2D4;\">\n              <tr style=\"color:#FFC93C; font-weight:700;\">\n                <td style=\"padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.25);\">No</td>\n                <td style=\"padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.25);\">Konu</td>\n                <td style=\"padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.25); text-align:right;\">Puan</td>\n                <td style=\"padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.25); text-align:right;\">Hedef</td>\n              </tr>\n              {{tabloSatirlari}}\n            </table>\n          </td>\n        </tr>\n\n        <tr><td style=\"height:16px; line-height:16px;\">&nbsp;</td></tr>\n\n        <!-- En zayıf 3 başlık + ilk adımlar -->\n        <tr>\n          <td style=\"background-color:#1C2D52; border-radius:16px; padding:24px;\">\n            <p style=\"margin:0 0 14px; color:#FFFFFF; font-size:15px; font-weight:700;\">En Çok Gelişim Fırsatı Olan 3 Başlık İçin İlk Adımlar</p>\n            {{enZayifBlok}}\n          </td>\n        </tr>\n\n        <tr><td style=\"height:16px; line-height:16px;\">&nbsp;</td></tr>\n\n        <!-- CTA -->\n        <tr>\n          <td style=\"background-color:#1C2D52; border-radius:16px; padding:24px; text-align:center;\">\n            <p style=\"margin:0 0 16px; color:#FFFFFF; font-size:15px; font-weight:700;\">Sonuçlarınızı birlikte değerlendirmek ister misiniz?</p>\n            <table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin:0 auto;\">\n              <tr>\n                <td style=\"padding:0 6px 10px;\">\n                  <a href=\"https://yalin-dunya.com/iletisim/\" style=\"display:inline-block; padding:12px 18px; border:1px solid #FFC93C; border-radius:10px; color:#FFC93C; text-decoration:none; font-weight:700; font-size:13px;\">25-30 dakikalık ücretsiz görüşme</a>\n                </td>\n              </tr>\n              <tr>\n                <td style=\"padding:0 6px;\">\n                  <a href=\"https://calendar.app.google/p6o1872tpBRZHFvUA\" style=\"display:inline-block; padding:12px 18px; border-radius:10px; background-color:#FFC93C; color:#1a1200; text-decoration:none; font-weight:700; font-size:13px;\">45 dakikalık ücretli teşhis oturumu (4.500 TL)</a>\n                </td>\n              </tr>\n            </table>\n          </td>\n        </tr>\n\n        <!-- İmza -->\n        <tr>\n          <td style=\"padding:20px 20px 0; color:#B8C2D4; font-size:12px; line-height:1.6;\">\n            Tülay Tek | Kurucu, Yalın Dünya<br />\n            <a href=\"https://www.yalin-dunya.com\" style=\"color:#FFC93C; text-decoration:none;\">www.yalin-dunya.com</a>\n          </td>\n        </tr>\n\n      </table>\n    </td>\n  </tr>\n</table>\n</body>\n</html>\n`;\n\nfunction escapeHtml(str) {\n  return String(str)\n    .replace(/&/g, \"&amp;\")\n    .replace(/</g, \"&lt;\")\n    .replace(/>/g, \"&gt;\")\n    .replace(/\"/g, \"&quot;\")\n    .replace(/'/g, \"&#39;\");\n}\n\nfunction fmt1(n) { return n == null ? \"-\" : n.toFixed(1); }\n\nfunction buildQuickChartRadarUrl(categories) {\n  const labels = categories.map((c) => c.title);\n  const data = categories.map((c) => (c.avg == null ? 0 : Number(c.avg.toFixed(2))));\n  const chartConfig = {\n    type: \"radar\",\n    data: { labels, datasets: [{ label: \"Puan\", data, backgroundColor: \"rgba(255,201,60,0.25)\", borderColor: \"#FFC93C\", pointBackgroundColor: \"#FFC93C\", borderWidth: 2 }] },\n    options: {\n      plugins: { legend: { display: false } },\n      scales: { r: { min: 0, max: 4, ticks: { stepSize: 1, color: \"#B8C2D4\", backdropColor: \"transparent\" }, pointLabels: { font: { size: 8 }, color: \"#FFFFFF\" }, angleLines: { color: \"rgba(184,194,212,0.3)\" }, grid: { color: \"rgba(184,194,212,0.3)\" } } },\n    },\n  };\n  return \"https://quickchart.io/chart?w=460&h=460&backgroundColor=%231C2D52&c=\" + encodeURIComponent(JSON.stringify(chartConfig));\n}\n\nconst current = $input.first().json;\nconst scoring = current.scoring;\n\nconst tabloSatirlari = scoring.perCategory\n  .map((c) => \"<tr><td style=\\\"padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12);\\\">\" + c.no + \"</td><td style=\\\"padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12);\\\">\" + escapeHtml(c.title) + \"</td><td style=\\\"padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12); text-align:right;\\\">\" + fmt1(c.avg) + \"</td><td style=\\\"padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12); text-align:right;\\\">\" + fmt1(c.targetAvg) + \"</td></tr>\")\n  .join(\"\\n\");\n\nconst enZayifBlok = scoring.weakest3\n  .map((c, i) => {\n    const tips = (ONERILER[c.id] || []).map((t) => \"<li style=\\\"margin-bottom:4px;\\\">\" + escapeHtml(t) + \"</li>\").join(\"\");\n    return \"<div style=\\\"margin-bottom:\" + (i < scoring.weakest3.length - 1 ? \"16px\" : \"0\") + \"; padding:14px; background-color:#233a66; border-radius:10px;\\\"><p style=\\\"margin:0 0 6px; color:#FFC93C; font-weight:700; font-size:13px;\\\">\" + (i + 1) + \". \" + escapeHtml(c.title) + \" (\" + fmt1(c.avg) + \" / \" + fmt1(c.targetAvg) + \")</p><ul style=\\\"margin:0; padding-left:18px; color:#FFFFFF; font-size:13px; line-height:1.5;\\\">\" + tips + \"</ul></div>\";\n  })\n  .join(\"\\n\");\n\nconst greeting = current.company ? \"Merhaba \" + escapeHtml(current.company) + \" ekibi,\" : \"Merhaba,\";\nconst tarih = new Date(current.submittedAt || Date.now()).toLocaleDateString(\"tr-TR\");\nconst radarImgUrl = buildQuickChartRadarUrl(scoring.perCategory);\n\nlet html = TEMPLATE;\nhtml = html.split(\"{{firmaSelamlama}}\").join(greeting);\nhtml = html.split(\"{{tarih}}\").join(tarih);\nhtml = html.split(\"{{genelPuan}}\").join(fmt1(scoring.overallScore));\nhtml = html.split(\"{{genelHedef}}\").join(fmt1(scoring.overallTarget));\nhtml = html.split(\"{{radarImgUrl}}\").join(radarImgUrl);\nhtml = html.split(\"{{tabloSatirlari}}\").join(tabloSatirlari);\nhtml = html.split(\"{{enZayifBlok}}\").join(enZayifBlok);\n\nreturn [{ json: Object.assign({}, current, { reportHtml: html }) }];"
+      }
+    },
+    {
+      "id": "send_visitor_email",
+      "name": "Ziyaretçiye Rapor Gönder",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1980,
+        -260
+      ],
+      "notes": "SMTP kimlik bilgisini n8n Credentials'tan ekleyin (bu JSON'da hiçbir kimlik bilgisi/şifre yoktur).",
+      "parameters": {
+        "fromEmail": "",
+        "toEmail": "={{$json.email}}",
+        "subject": "Yalın Hızlı Değerlendirme Raporunuz",
+        "emailFormat": "html",
+        "html": "={{$json.reportHtml}}",
+        "options": {}
+      },
+      "credentials": {
+        "smtp": {
+          "id": "",
+          "name": "SMTP (ayarlayın)"
+        }
+      }
+    },
+    {
+      "id": "notify_owner",
+      "name": "Bana Bildirim Gönder",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1980,
+        -60
+      ],
+      "notes": "Alıcı (toEmail) kutusuna kendi e-posta adresinizi yazın. Bu depoda hiçbir e-posta adresi/şifre sabitlenmemiştir.",
+      "parameters": {
+        "fromEmail": "",
+        "toEmail": "",
+        "subject": "=Yeni Hızlı Değerlendirme: {{$json.email}}",
+        "emailFormat": "html",
+        "html": "=<p>Yeni bir hızlı değerlendirme başvurusu geldi.</p><p>E-posta: {{$json.email}}<br/>Firma: {{$json.company || '(belirtilmedi)'}}<br/>Genel puan: {{$json.scoring.overallScore ? $json.scoring.overallScore.toFixed(1) : '-'}} / 4<br/>Bülten onayı: {{$json.newsletterConsent ? 'Evet' : 'Hayır'}}<br/>En zayıf 3: {{$json.scoring.weakest3.map(c => c.title).join(', ')}}</p>",
+        "options": {}
+      },
+      "credentials": {
+        "smtp": {
+          "id": "",
+          "name": "SMTP (ayarlayın)"
+        }
+      }
+    },
+    {
+      "id": "if_newsletter",
+      "name": "Bülten Onayı Var mı?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        -260
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-newsletter",
+              "leftValue": "={{$json.newsletterConsent}}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "mailerlite_add",
+      "name": "MailerLite'a Ekle",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2420,
+        -340
+      ],
+      "notes": "Sadece bülten onayı verenler eklenir. Authorization header'ına MailerLite API anahtarınızı ekleyin (bu JSON'da anahtar YOKTUR).",
+      "parameters": {
+        "method": "POST",
+        "url": "https://connect.mailerlite.com/api/subscribers",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer BURAYA_MAILERLITE_API_ANAHTARI"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "jsonBody": "={{ { \"email\": $json.email, \"fields\": { \"company\": $json.company || \"\" }, \"groups\": [\"BURAYA_MAILERLITE_GRUP_ID\"] } }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "respond_success",
+      "name": "Yanıt - Başarılı",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        2640,
+        -260
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"ok\": true } }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Doğrula ve Anti-Spam",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Doğrula ve Anti-Spam": {
+      "main": [
+        [
+          {
+            "node": "Geçerli mi?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Geçerli mi?": {
+      "main": [
+        [
+          {
+            "node": "Son Başvuruları Getir",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Yanıt - Sessizce Reddet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Son Başvuruları Getir": {
+      "main": [
+        [
+          {
+            "node": "Hız Sınırı Kontrolü",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hız Sınırı Kontrolü": {
+      "main": [
+        [
+          {
+            "node": "Son 24 Saatte Gönderilmiş mi?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Son 24 Saatte Gönderilmiş mi?": {
+      "main": [
+        [
+          {
+            "node": "Yanıt - Zaten Gönderildi",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Puanları Yeniden Hesapla",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Puanları Yeniden Hesapla": {
+      "main": [
+        [
+          {
+            "node": "Başvuruyu Kaydet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Başvuruyu Kaydet": {
+      "main": [
+        [
+          {
+            "node": "Rapor HTML Oluştur",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rapor HTML Oluştur": {
+      "main": [
+        [
+          {
+            "node": "Ziyaretçiye Rapor Gönder",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Bana Bildirim Gönder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ziyaretçiye Rapor Gönder": {
+      "main": [
+        [
+          {
+            "node": "Bülten Onayı Var mı?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bülten Onayı Var mı?": {
+      "main": [
+        [
+          {
+            "node": "MailerLite'a Ekle",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Yanıt - Başarılı",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MailerLite'a Ekle": {
+      "main": [
+        [
+          {
+            "node": "Yanıt - Başarılı",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

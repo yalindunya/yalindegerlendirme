@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Yalın Hızlı Değerlendirme</title>
+<meta name="description" content="21 başlıktan 42 soruluk ücretsiz yalın olgunluk ön değerlendirmesi" />
+<meta name="theme-color" content="#0B1426" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div id="app">
+
+    <header class="hd-topbar">
+      <div class="hd-brand">Yalın Dünya</div>
+      <div class="hd-progress-wrap" id="progressWrap" hidden>
+        <div class="hd-progress-track"><div class="hd-progress-fill" id="progressFill"></div></div>
+        <span class="hd-progress-label" id="progressLabel">1 / 42</span>
+      </div>
+    </header>
+
+    <main class="hd-main" id="mainArea">
+
+      <section class="hd-screen hd-screen-intro" id="screen-intro">
+        <div class="hd-card hd-card-center">
+          <h1 class="hd-h1">Yalın Hızlı Değerlendirme</h1>
+          <p class="hd-lead">21 başlıktan 2'şer soru, toplam 42 soru. Şirketinizin yalın olgunluğu hakkında
+            5-7 dakikada ücretsiz bir ön fikir edinin.</p>
+          <ul class="hd-bullets">
+            <li>Her soruyu 0-4 arası puanlayın, size uymuyorsa "Bizde uygulanmıyor" seçin</li>
+            <li>Sonunda genel puanınızı ve en zayıf 3 başlığınızı görün</li>
+            <li>İsterseniz e-posta adresinize detaylı bir rapor gönderelim</li>
+          </ul>
+          <button class="hd-btn hd-btn-primary hd-btn-lg" id="btnStart">Başla</button>
+          <p class="hd-fineprint">Bu bir ön değerlendirmedir ve kendi beyanınıza dayanır, bağımsız bir denetim yerine geçmez.</p>
+        </div>
+      </section>
+
+      <section class="hd-screen" id="screen-question">
+        <div class="hd-card">
+          <div class="hd-cat-label" id="qCategoryLabel">1. Yönetim</div>
+          <h2 class="hd-question-text" id="qText"></h2>
+
+          <div class="hd-scale" id="qScale"></div>
+          <button class="hd-na-btn" id="qNaBtn" type="button">Bizde uygulanmıyor</button>
+
+          <div class="hd-nav-row">
+            <button class="hd-btn hd-btn-ghost" id="btnBack" type="button">Geri</button>
+            <button class="hd-btn hd-btn-primary" id="btnNext" type="button" disabled>İleri</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="hd-screen" id="screen-result">
+        <div class="hd-card hd-card-center">
+          <h2 class="hd-h2">Sonucunuz</h2>
+          <div class="hd-score-circle">
+            <span class="hd-score-value" id="resultScore">-</span>
+            <span class="hd-score-max">/ 4</span>
+          </div>
+          <p class="hd-score-tag" id="resultTag"></p>
+
+          <h3 class="hd-h3">En çok gelişim fırsatı olan 3 başlık</h3>
+          <ol class="hd-weak-list" id="weakList"></ol>
+
+          <button class="hd-btn hd-btn-primary hd-btn-lg" id="btnGoEmail">Detaylı raporu e-posta ile al</button>
+        </div>
+      </section>
+
+      <section class="hd-screen" id="screen-email">
+        <div class="hd-card">
+          <h2 class="hd-h2">Detaylı Raporunuzu Gönderelim</h2>
+          <p class="hd-lead-sm">Genel puanınızı, 21 başlığın tam tablosunu ve en zayıf 3 başlık için ilk adım
+            önerilerini e-posta ile alın.</p>
+
+          <form id="emailForm" novalidate>
+            <label class="hd-field">
+              <span>E-posta adresiniz *</span>
+              <input type="email" id="fieldEmail" name="email" required placeholder="ornek@firma.com" autocomplete="email" />
+            </label>
+
+            <label class="hd-field">
+              <span>Firma adı (isteğe bağlı)</span>
+              <input type="text" id="fieldCompany" name="company" placeholder="Firma adınız" autocomplete="organization" />
+            </label>
+
+            <!-- Honeypot: gizli alan, gerçek ziyaretçiler doldurmaz -->
+            <label class="hd-honeypot" aria-hidden="true">
+              <span>Web siteniz</span>
+              <input type="text" id="fieldWebsite" name="website" tabindex="-1" autocomplete="off" />
+            </label>
+
+            <label class="hd-checkbox-field">
+              <input type="checkbox" id="fieldKvkk" name="kvkkOnay" required />
+              <span>
+                <a href="#" id="kvkkLink">KVKK Aydınlatma Metni</a>'ni okudum, kişisel verilerimin bu
+                değerlendirme sonucunu e-posta ile almak amacıyla işlenmesini kabul ediyorum. *
+              </span>
+            </label>
+
+            <label class="hd-checkbox-field">
+              <input type="checkbox" id="fieldNewsletter" name="bultenOnay" />
+              <span>Yalın Dünya bültenine abone olmak istiyorum (isteğe bağlı)</span>
+            </label>
+
+            <details class="hd-kvkk-details" id="kvkkDetails">
+              <summary>KVKK Aydınlatma Metni (özet)</summary>
+              <div id="kvkkText" class="hd-kvkk-text"></div>
+            </details>
+
+            <p class="hd-form-error" id="formError" hidden></p>
+
+            <button class="hd-btn hd-btn-primary hd-btn-lg" id="btnSubmit" type="submit">Raporu Gönder</button>
+          </form>
+        </div>
+      </section>
+
+      <section class="hd-screen" id="screen-done">
+        <div class="hd-card hd-card-center">
+          <h2 class="hd-h2" id="doneTitle">Teşekkürler</h2>
+          <p class="hd-lead" id="doneText"></p>
+
+          <div class="hd-cta-box">
+            <p class="hd-cta-lead">Sonuçlarınızı birlikte değerlendirmek ister misiniz?</p>
+            <a class="hd-btn hd-btn-outline" href="https://yalin-dunya.com/iletisim/" target="_blank" rel="noopener">
+              25-30 dakikalık ücretsiz görüşme
+            </a>
+            <a class="hd-btn hd-btn-primary" href="https://calendar.app.google/p6o1872tpBRZHFvUA" target="_blank" rel="noopener">
+              45 dakikalık ücretli teşhis oturumu (4.500 TL)
+            </a>
+          </div>
+
+          <p class="hd-signature">Tülay Tek | Kurucu, Yalın Dünya<br />
+            <a href="https://www.yalin-dunya.com" target="_blank" rel="noopener">www.yalin-dunya.com</a>
+          </p>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/scoring.js"></script>
+  <script src="js/kvkk-text.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
