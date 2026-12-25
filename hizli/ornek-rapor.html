@@ -1,0 +1,153 @@
+<!--
+  Yalın Hızlı Değerlendirme - e-posta rapor şablonu.
+
+  Bu bir n8n "şablon" dosyasıdır: {{ciftSuslu}} yer tutucuları n8n akışındaki
+  "Rapor HTML Oluştur" Code node'u tarafından düz metin değiştirme (string replace)
+  ile doldurulur. n8n'in kendi {{$json...}} ifade sözdizimi KULLANILMAMIŞTIR;
+  bunun yerine bu dosyanın tamamı bir JS template-literal olarak okunup
+  yer tutucular JS ile değiştirilir (bkz. KURULUM.md, Adım: "Rapor HTML Oluştur").
+
+  E-posta istemcileri CSS flex/grid desteklemediği ve <style> bloklarını
+  bazen yok saydığı için burada bilerek tablo tabanlı, satır-içi (inline)
+  stil kullanılmıştır. Ziyaretçinin yazdığı serbest metin (firma adı dışında)
+  bu şablona HAM HTML olarak basılmaz; n8n tarafında kaçışlanmış (escaped)
+  metin olarak geçirilir (bkz. KURULUM.md / n8n JSON'daki ilgili not).
+-->
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Yalın Hızlı Değerlendirme Raporu</title>
+</head>
+<body style="margin:0; padding:0; background-color:#0B1426; font-family:Arial, Helvetica, sans-serif;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#0B1426; padding:24px 0;">
+  <tr>
+    <td align="center">
+      <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px; width:100%; background-color:#0B1426;">
+
+        <!-- Üst bant -->
+        <tr>
+          <td style="padding:0 20px 16px;">
+            <span style="color:#FFC93C; font-weight:800; font-size:14px; letter-spacing:0.04em; text-transform:uppercase;">Yalın Dünya</span>
+          </td>
+        </tr>
+
+        <!-- Başlık kartı -->
+        <tr>
+          <td style="background-color:#1C2D52; border-radius:16px; padding:28px 24px;">
+            <h1 style="margin:0 0 8px; color:#FFFFFF; font-size:22px; font-weight:800;">Hızlı Değerlendirme Raporunuz</h1>
+            <p style="margin:0; color:#B8C2D4; font-size:14px; line-height:1.5;">
+              Merhaba Örnek Üretim A.Ş. ekibi, 18.09.2026 tarihinde tamamladığınız ücretsiz ön değerlendirmenin
+              sonuçları aşağıdadır. Bu rapor kendi beyanınıza dayanan bir ön değerlendirmedir,
+              bağımsız bir denetim yerine geçmez.
+            </p>
+          </td>
+        </tr>
+
+        <tr><td style="height:16px; line-height:16px;">&nbsp;</td></tr>
+
+        <!-- Genel puan -->
+        <tr>
+          <td style="background-color:#1C2D52; border-radius:16px; padding:24px; text-align:center;">
+            <p style="margin:0 0 6px; color:#B8C2D4; font-size:12px; text-transform:uppercase; letter-spacing:0.05em; font-weight:700;">Genel Puanınız</p>
+            <p style="margin:0; color:#FFC93C; font-size:40px; font-weight:800;">1.6 <span style="color:#B8C2D4; font-size:18px; font-weight:400;">/ 4 (hedef 2.7)</span></p>
+          </td>
+        </tr>
+
+        <tr><td style="height:16px; line-height:16px;">&nbsp;</td></tr>
+
+        <!-- Radar grafiği -->
+        <tr>
+          <td style="background-color:#1C2D52; border-radius:16px; padding:24px; text-align:center;">
+            <p style="margin:0 0 14px; color:#FFFFFF; font-size:15px; font-weight:700;">21 Başlık - Puan Haritanız</p>
+            <img src="https://quickchart.io/chart?w=460&h=460&backgroundColor=%231C2D52&c=%7B%22type%22%3A%22radar%22%2C%22data%22%3A%7B%22labels%22%3A%5B%22Y%C3%B6netim%22%2C%22Standart%20%C4%B0%C5%9F%22%2C%22G%C3%B6rsel%20Y%C3%B6netim%22%2C%22S%C3%BCrekli%20Geli%C5%9Fim%20E%C4%9Fitim%22%2C%22%C3%87ekme%20Sistemi%22%2C%22D%C4%B1%C5%9F%20Lojistik%22%2C%22Depo%20Y%C3%B6netimi%22%2C%22Tedarik%C3%A7i%20Se%C3%A7imi%20Y%C3%B6netimi%22%2C%22Yerinde%20Kalite%22%2C%22S%C3%BCrekli%20%C4%B0yile%C5%9Ftirme%22%2C%22Problem%20%C3%87%C3%B6zme%22%2C%22Bak%C4%B1m%22%2C%22Organizasyon%20ve%20IK%22%2C%22%C4%B0%C5%9F%20G%C3%BCvenli%C4%9Fi%22%2C%22Toplant%C4%B1%20ve%20Raporlama%22%2C%22%C3%87evre%20ve%20Enerji%20Y%C3%B6netimi%22%2C%22Erken%20Ekipman%20Y%C3%B6netimi%22%2C%22Performans%20Y%C3%B6netimi%22%2C%22Proje%20ve%20Zaman%20Y%C3%B6netimi%22%2C%22Stratejik%20Planlama%22%2C%22%C3%9Cr%C3%BCn%20Geli%C5%9Ftirme%22%5D%2C%22datasets%22%3A%5B%7B%22label%22%3A%22Puan%22%2C%22data%22%3A%5B2.5%2C1%2C1.5%2C1%2C1%2C2%2C2.5%2C1%2C1.5%2C1%2C2%2C1%2C2%2C2.5%2C2%2C1.5%2C1%2C2.5%2C2%2C1%2C2%5D%2C%22backgroundColor%22%3A%22rgba(255%2C201%2C60%2C0.25)%22%2C%22borderColor%22%3A%22%23FFC93C%22%2C%22pointBackgroundColor%22%3A%22%23FFC93C%22%2C%22borderWidth%22%3A2%7D%5D%7D%2C%22options%22%3A%7B%22plugins%22%3A%7B%22legend%22%3A%7B%22display%22%3Afalse%7D%7D%2C%22scales%22%3A%7B%22r%22%3A%7B%22min%22%3A0%2C%22max%22%3A4%2C%22ticks%22%3A%7B%22stepSize%22%3A1%2C%22color%22%3A%22%23B8C2D4%22%2C%22backdropColor%22%3A%22transparent%22%7D%2C%22pointLabels%22%3A%7B%22font%22%3A%7B%22size%22%3A8%7D%2C%22color%22%3A%22%23FFFFFF%22%7D%2C%22angleLines%22%3A%7B%22color%22%3A%22rgba(184%2C194%2C212%2C0.3)%22%7D%2C%22grid%22%3A%7B%22color%22%3A%22rgba(184%2C194%2C212%2C0.3)%22%7D%7D%7D%7D%7D" width="460" alt="21 konu başlığının puan radar grafiği" style="max-width:100%; height:auto; border-radius:8px; background-color:#1C2D52;" />
+            <p style="margin:12px 0 0; color:#B8C2D4; font-size:11px;">Grafikte yalnızca verdiğiniz puanlar yer alır.</p>
+          </td>
+        </tr>
+
+        <tr><td style="height:16px; line-height:16px;">&nbsp;</td></tr>
+
+        <!-- 21 başlık tablosu -->
+        <tr>
+          <td style="background-color:#1C2D52; border-radius:16px; padding:24px;">
+            <p style="margin:0 0 14px; color:#FFFFFF; font-size:15px; font-weight:700;">21 Başlığın Tam Tablosu</p>
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:13px; color:#B8C2D4;">
+              <tr style="color:#FFC93C; font-weight:700;">
+                <td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.25);">No</td>
+                <td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.25);">Konu</td>
+                <td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.25); text-align:right;">Puan</td>
+                <td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.25); text-align:right;">Hedef</td>
+              </tr>
+              <tr><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12);">1</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12);">Yönetim</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12); text-align:right;">2.5</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12); text-align:right;">3.0</td></tr>
+<tr><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12);">2</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12);">Standart İş</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12); text-align:right;">1.0</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12); text-align:right;">2.0</td></tr>
+<tr><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12);">3</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12);">Görsel Yönetim</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12); text-align:right;">1.5</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12); text-align:right;">3.0</td></tr>
+<tr><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12);">4</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12);">Sürekli Gelişim Eğitim</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12); text-align:right;">1.0</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12); text-align:right;">2.0</td></tr>
+<tr><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12);">5</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12);">Çekme Sistemi</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12); text-align:right;">1.0</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12); text-align:right;">2.0</td></tr>
+<tr><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12);">6</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12);">Dış Lojistik</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12); text-align:right;">2.0</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12); text-align:right;">2.5</td></tr>
+<tr><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12);">7</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12);">Depo Yönetimi</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12); text-align:right;">2.5</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12); text-align:right;">3.0</td></tr>
+<tr><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12);">8</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12);">Tedarikçi Seçimi Yönetimi</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12); text-align:right;">1.0</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12); text-align:right;">2.0</td></tr>
+<tr><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12);">9</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12);">Yerinde Kalite</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12); text-align:right;">1.5</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12); text-align:right;">2.0</td></tr>
+<tr><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12);">10</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12);">Sürekli İyileştirme</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12); text-align:right;">1.0</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12); text-align:right;">2.0</td></tr>
+<tr><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12);">11</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12);">Problem Çözme</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12); text-align:right;">2.0</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12); text-align:right;">3.5</td></tr>
+<tr><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12);">12</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12);">Bakım</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12); text-align:right;">1.0</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12); text-align:right;">2.0</td></tr>
+<tr><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12);">13</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12);">Organizasyon ve IK</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12); text-align:right;">2.0</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12); text-align:right;">2.5</td></tr>
+<tr><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12);">14</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12);">İş Güvenliği</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12); text-align:right;">2.5</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12); text-align:right;">4.0</td></tr>
+<tr><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12);">15</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12);">Toplantı ve Raporlama</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12); text-align:right;">2.0</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12); text-align:right;">4.0</td></tr>
+<tr><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12);">16</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12);">Çevre ve Enerji Yönetimi</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12); text-align:right;">1.5</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12); text-align:right;">3.5</td></tr>
+<tr><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12);">17</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12);">Erken Ekipman Yönetimi</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12); text-align:right;">1.0</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12); text-align:right;">2.0</td></tr>
+<tr><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12);">18</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12);">Performans Yönetimi</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12); text-align:right;">2.5</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12); text-align:right;">3.5</td></tr>
+<tr><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12);">19</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12);">Proje ve Zaman Yönetimi</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12); text-align:right;">2.0</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12); text-align:right;">3.0</td></tr>
+<tr><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12);">20</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12);">Stratejik Planlama</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12); text-align:right;">1.0</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12); text-align:right;">2.5</td></tr>
+<tr><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12);">21</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12);">Ürün Geliştirme</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12); text-align:right;">2.0</td><td style="padding:6px 4px; border-bottom:1px solid rgba(184,194,212,0.12); text-align:right;">3.5</td></tr>
+            </table>
+          </td>
+        </tr>
+
+        <tr><td style="height:16px; line-height:16px;">&nbsp;</td></tr>
+
+        <!-- En zayıf 3 başlık + ilk adımlar -->
+        <tr>
+          <td style="background-color:#1C2D52; border-radius:16px; padding:24px;">
+            <p style="margin:0 0 14px; color:#FFFFFF; font-size:15px; font-weight:700;">En Çok Gelişim Fırsatı Olan 3 Başlık İçin İlk Adımlar</p>
+            <div style="margin-bottom:16px; padding:14px; background-color:#233a66; border-radius:10px;"><p style="margin:0 0 6px; color:#FFC93C; font-weight:700; font-size:13px;">1. Stratejik Planlama (1.0 / 2.5)</p><ul style="margin:0; padding-left:18px; color:#FFFFFF; font-size:13px; line-height:1.5;"><li style="margin-bottom:4px;">Yıllık strateji hedeflerini bütçeyle birlikte tek bir sayfada özetleyin.</li><li style="margin-bottom:4px;">Departman stratejilerinin şirket stratejisiyle uyumunu gözden geçirecek bir toplantı planlayın.</li></ul></div>
+<div style="margin-bottom:16px; padding:14px; background-color:#233a66; border-radius:10px;"><p style="margin:0 0 6px; color:#FFC93C; font-weight:700; font-size:13px;">2. Standart İş (1.0 / 2.0)</p><ul style="margin:0; padding-left:18px; color:#FFFFFF; font-size:13px; line-height:1.5;"><li style="margin-bottom:4px;">En sık tekrarlanan 3 operasyon için yazılı, görsel standart iş talimatı hazırlayın.</li><li style="margin-bottom:4px;">Operatörlerle birlikte mevcut iş adımlarını gözden geçirip gereksiz hareketleri işaretleyin.</li></ul></div>
+<div style="margin-bottom:0; padding:14px; background-color:#233a66; border-radius:10px;"><p style="margin:0 0 6px; color:#FFC93C; font-weight:700; font-size:13px;">3. Sürekli Gelişim Eğitim (1.0 / 2.0)</p><ul style="margin:0; padding-left:18px; color:#FFFFFF; font-size:13px; line-height:1.5;"><li style="margin-bottom:4px;">Çalışan başına yıllık eğitim saati hedefi belirleyip basit bir tabloda takip edin.</li><li style="margin-bottom:4px;">Kritik operasyonlar için bir çoklu beceri (multi-skill) matrisi oluşturun.</li></ul></div>
+          </td>
+        </tr>
+
+        <tr><td style="height:16px; line-height:16px;">&nbsp;</td></tr>
+
+        <!-- CTA -->
+        <tr>
+          <td style="background-color:#1C2D52; border-radius:16px; padding:24px; text-align:center;">
+            <p style="margin:0 0 16px; color:#FFFFFF; font-size:15px; font-weight:700;">Sonuçlarınızı birlikte değerlendirmek ister misiniz?</p>
+            <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 auto;">
+              <tr>
+                <td style="padding:0 6px 10px;">
+                  <a href="https://yalin-dunya.com/iletisim/" style="display:inline-block; padding:12px 18px; border:1px solid #FFC93C; border-radius:10px; color:#FFC93C; text-decoration:none; font-weight:700; font-size:13px;">25-30 dakikalık ücretsiz görüşme</a>
+                </td>
+              </tr>
+              <tr>
+                <td style="padding:0 6px;">
+                  <a href="https://calendar.app.google/p6o1872tpBRZHFvUA" style="display:inline-block; padding:12px 18px; border-radius:10px; background-color:#FFC93C; color:#1a1200; text-decoration:none; font-weight:700; font-size:13px;">45 dakikalık ücretli teşhis oturumu (4.500 TL)</a>
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+
+        <!-- İmza -->
+        <tr>
+          <td style="padding:20px 20px 0; color:#B8C2D4; font-size:12px; line-height:1.6;">
+            Tülay Tek | Kurucu, Yalın Dünya<br />
+            <a href="https://www.yalin-dunya.com" style="color:#FFC93C; text-decoration:none;">www.yalin-dunya.com</a>
+          </td>
+        </tr>
+
+      </table>
+    </td>
+  </tr>
+</table>
+</body>
+</html>
