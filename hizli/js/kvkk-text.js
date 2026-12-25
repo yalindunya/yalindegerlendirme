@@ -1,6 +1,6 @@
 /**
  * Ziyaretçi formunda gösterilen KVKK özet metni.
- * Tam/uzun taslak için bkz. kvkk-aydinlatma-metni.md (hukuki kontrol gerekiyor).
+ * Tam/uzun taslak için bkz. hizli/kvkk-aydinlatma-metni.md (hukuki kontrol gerekiyor).
  */
 const KVKK_SUMMARY_HTML = `
   <p><strong>Veri sorumlusu:</strong> Yalın Dünya / Tülay Tek (iletişim: www.yalin-dunya.com).</p>
@@ -14,6 +14,4 @@ const KVKK_SUMMARY_HTML = `
   <p><strong>Haklarınız:</strong> KVKK m.11 kapsamında verilerinizin işlenip işlenmediğini öğrenme,
   düzeltilmesini veya silinmesini isteme haklarına sahipsiniz; bunun için
   www.yalin-dunya.com üzerinden bize ulaşabilirsiniz.</p>
-  <p style="opacity:0.7">Bu özet, tam aydınlatma metninin kısaltılmış halidir (bkz. kvkk-aydinlatma-metni.md);
-  yayından önce hukuki kontrolden geçirilmesi önerilir.</p>
 `;

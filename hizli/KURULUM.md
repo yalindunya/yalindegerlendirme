@@ -40,12 +40,16 @@ Table** özelliğini kullanır (n8n 2025 sürümlerinde mevcuttur).
 ### 1.2) Origin Kısıtlaması
 
 "Webhook" node'unun `options.allowedOrigins` alanı `https://yalin-dunya.com`
-olarak ayarlıdır. Siteniz farklı bir alan adında yayına girerse burayı
-güncelleyin. Ayrıca "Doğrula ve Anti-Spam" node'undaki
-`ALLOWED_ORIGIN_SUBSTRING` sabitini de aynı şekilde güncelleyin (çift
-katmanlı koruma; n8n'in kendi origin kısıtlaması her n8n sürümünde
-aynı şekilde çalışmayabileceği için Code node'daki kontrol asıl
-güvenceyi sağlar).
+ve `https://www.yalin-dunya.com` (her ikisi de) olarak ayarlıdır; bu sadece
+bir CORS başlığıdır, tarayıcı dışı isteklere (ör. `curl`) karşı koruma
+sağlamaz. Asıl güvence "Doğrula ve Anti-Spam" node'undaki `ALLOWED_ORIGINS`
+listesidir: istek başlığındaki `Origin` (veya yoksa `Referer`'dan
+ayrıştırılan şema+host), bu listedeki adreslerden **biriyle tam olarak
+eşleşmezse** reddedilir (alt dize/`includes` kontrolü değil, tam eşleşme;
+böylece `https://yalin-dunya.com.kotuamacli.com` gibi sahte adresler
+kabul edilmez). Siteniz farklı bir alan adında yayına girerse hem
+Webhook node'undaki `allowedOrigins`'i hem Code node'undaki
+`ALLOWED_ORIGINS` dizisini güncelleyin.
 
 ### 1.3) Hız Sınırı (Resend Limit)
 
@@ -119,29 +123,37 @@ Değiştirmek isterseniz bu node'u açıp sabiti güncelleyin.
 
 ## 6) Sayfayı Yayınlama
 
-`hizli/` klasörü tamamen statik (HTML/CSS/JS) bir sitedir, herhangi bir
-statik barındırma hizmetinde yayınlanabilir. İki pratik seçenek:
+`hizli/` klasörü tamamen statik (HTML/CSS/JS) bir sitedir. Webhook'un
+origin kontrolünü geçmesi için **`yalin-dunya.com` (veya `www.yalin-dunya.com`)
+alan adı altında** yayınlanmalıdır; ayrı bir alan adında (ör. bir
+`github.io` veya `netlify.app` adresinde) yayınlarsanız form istekleri
+"Doğrula ve Anti-Spam" node'u tarafından reddedilir.
 
-### Seçenek A: Ana uygulamayla aynı yöntem (GitHub Pages)
+Pratik seçenekler:
 
-Ana `app/` klasörü zaten GitHub Pages ile yayınlanıyorsa, aynı mantıkla
-`hizli/` klasörünü de yayınlayabilirsiniz:
+### Seçenek A: yalin-dunya.com altında bir alt yol (önerilen)
 
-1. `.github/workflows/deploy-pages.yml` dosyasındaki `path: app` kısmını
-   kopyalayıp `hizli/` için ikinci bir adım/iş akışı ekleyin **veya**
-   iki klasörü tek bir Pages yayınında birleştirmek isterseniz bir
-   üst klasör (örn. `site/`) altında `app/` ve `hizli/` olarak
-   yapılandırıp tek seferde yayınlayın.
-2. Yayınlanan adres örneğin
-   `https://yalindunya.github.io/yalindegerlendirme/hizli/` olur.
+Siteniz WordPress.com, cPanel veya benzeri bir barındırmadaysa:
 
-### Seçenek B: Ayrı bir statik barındırma (Netlify/Vercel/cPanel)
+1. `hizli/` klasörünün tüm içeriğini, sitenizin dosya yöneticisi/FTP'si
+   üzerinden `yalin-dunya.com/hizli-degerlendirme/` gibi bir alt yola
+   yükleyin (`index.html` bu klasörün kökünde olmalı).
+2. Barındırma sağlayıcınız statik dosya yüklemeyi desteklemiyorsa
+   (bazı tam-WordPress kurulumları böyledir), bir sonraki seçeneğe
+   bakın.
 
-1. `hizli/` klasörünün tüm içeriğini seçtiğiniz barındırma hizmetine
-   yükleyin (sürükle-bırak veya FTP).
-2. `index.html` kök dizinde olmalı.
-3. HTTPS'in aktif olduğundan emin olun (form KVKK onayı içerdiği için
-   önemlidir).
+### Seçenek B: yalin-dunya.com'a yönlendirilen bir alt alan adı
+
+1. DNS sağlayıcınızda `hizli.yalin-dunya.com` için bir `CNAME` kaydı
+   oluşturup bunu seçtiğiniz statik barındırma hizmetine (Netlify,
+   Vercel, Cloudflare Pages vb.) yönlendirin.
+2. `hizli/` klasörünün içeriğini o hizmete yükleyin.
+3. **Önemli:** `hizli.yalin-dunya.com` kendi başına farklı bir "origin"
+   sayılır. Bu alt alan adını kullanırsanız, `ALLOWED_ORIGINS` listesine
+   (hem Code node'da hem Webhook node'unda) `https://hizli.yalin-dunya.com`
+   satırını da ekleyin.
+4. Her iki seçenekte de HTTPS'in aktif olduğundan emin olun (form KVKK
+   onayı içerdiği için önemlidir).
 
 ---
 
@@ -186,19 +198,49 @@ tarafında:
 - [ ] Formu `yalin-dunya.com` dışında bir sayfadan (veya `curl` ile
       farklı bir `Origin` header'ıyla) POST ederek reddedildiğini kontrol edin
 
-## Bu Depoda Test Edilemeyenler
+## Bu Depoda Gerçek n8n ile Test Edildi
 
-Bu depoyu hazırlayan oturumda internet erişimi kısıtlı bir ortamda
-çalışıldığı için şunlar **gerçek bir n8n/SMTP/MailerLite hesabına karşı
-test edilememiştir**:
+Akış, yerel bir n8n 2.50.20 kurulumuna içe aktarılıp **gerçekten
+yayınlanıp çalıştırılarak** uçtan uca test edilmiştir (SMTP ve MailerLite
+yerine sahte yerel sunucular kullanılarak, böylece gerçek bir e-posta/API
+çağrısı yapılmadı). 6 ayrı senaryo (yeni adres + bülten onaylı, yeni adres
++ bülten onaysız, aynı adrese 24 saat içinde tekrar gönderim, geçersiz
+origin, honeypot dolu bot isteği, www'lu origin) gönderildi ve sonuçlar
+tek tek doğrulandı:
 
-- n8n akışının gerçek bir n8n sunucusuna içe aktarılıp çalıştırılması
-- Gerçek bir SMTP hesabından e-posta gönderimi
-- QuickChart radar görselinin gerçek bir e-posta istemcisinde görünümü
-  (URL'in doğru biçimlendirildiği doğrulanmıştır, ancak görsel dışarıdan
-  canlı olarak çekilememiştir)
-- MailerLite API entegrasyonu
-- Webhook'un gerçek `yalin-dunya.com` origin'inden gelen isteklerle testi
+- Webhook → doğrulama → hız sınırı → puanlama → Data Table kaydı → SMTP
+  gönderimi → (onaylıysa) MailerLite akışının tamamı çalıştı.
+- **6 başarılı** istek için `hizli_basvurular` tablosuna **tam olarak 6
+  satır** düştü; reddedilen/engellenen 3 istek (tekrar gönderim, yanlış
+  origin, honeypot) hiçbir satır veya e-posta oluşturmadı.
+- **12 e-posta** (6 ziyaretçi raporu + 6 bana bildirim) sahte SMTP
+  sunucusuna ulaştı; ziyaretçi raporlarının hepsinde QuickChart radar
+  URL'i doğru şekilde yer alıyordu.
+- Bülten onayı veren **3** istek için MailerLite'a doğru gövdeyle (e-posta,
+  firma adı, grup ID) istek atıldığı doğrulandı; onaysız istekler
+  MailerLite'a hiç gitmedi.
+- www'lu origin kabul edildi, yanlış origin ve honeypot'lu istekler
+  sessizce reddedildi.
+
+Bu test turunda gerçek n8n'e karşı çalışırken bulunup düzeltilen hatalar
+(hepsi bu depoya da yansıtıldı) `KARARLAR.md`'de ayrıntılı olarak
+listelenmiştir (node adı uyuşmazlığı, Data Table parametreleri, boş
+sonuçta akışın durması, paralel dallanma kaynaklı veri kaybı, MailerLite
+JSON gövdesi söz dizimi).
+
+**Test edilemeyen tek şey:** gerçek bir SMTP hesabı ve gerçek MailerLite
+hesabıyla canlı gönderim (bu ortamda böyle bir hesap/erişim yoktu; sahte
+yerel sunucularla eşdeğer davranış doğrulandı). Yayına almadan önce
+yukarıdaki checklist'teki "bir kez kendi e-postanızla gerçek test" adımını
+mutlaka yapın.
+
+### Data Table Node Sürüm Notu
+
+Bu akışı hazırlarken n8n 1.123.x (o sıradaki "rc" etiketi) üzerinde Data
+Table node'u **"yüklü değil"** olarak göründü; node 2.x serisinde (bu
+depo n8n 2.50.20 ile test edilmiştir) doğru çalışıyor. n8n sürümünüzde
+Data Table node'u canvas'ta "Install this node to use it" uyarısıyla
+görünüyorsa, n8n'i güncel bir 2.x sürümüne yükseltin.
 
 Bunların hepsi yukarıdaki test checklist'i ile ilk canlıya almada elle
 doğrulanmalıdır.

@@ -24,7 +24,7 @@ const CATEGORIES = [
     "questions": [
       {
         "no": "1.1",
-        "text": "Üst yönetimin sürekli gelişim aktivitelerine desteği ve katılımı var (Sunuş, ödül töreni ,eğitim, iyileştirme faaliyetlerinin periyodik takibi,v.b etkinliklere katılımı oranı-haftalık zaman %si)",
+        "text": "Üst yönetimin sürekli gelişim aktivitelerine desteği ve katılımı var (Sunuş, ödül töreni, eğitim, iyileştirme faaliyetlerinin periyodik takibi, v.b. etkinliklere katılımı oranı-haftalık zaman %si)",
         "target": 3
       },
       {

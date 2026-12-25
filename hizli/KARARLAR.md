@@ -10,8 +10,8 @@ mimari başka bir şeye bağlı değil.
 - Çalışma `feature/hizli-degerlendirme` branch'inde yapıldı (güncel `main`'den
   dallandırıldı). PR açıldı, **merge edilmedi**.
 - `app/` klasörüne hiç dokunulmadı (orijinal uygulama ve otomatik GitHub Pages
-  yayını etkilenmedi). Tüm yeni dosyalar `hizli/` altında veya depo kökünde
-  (istenen teslim dosyaları).
+  yayını etkilenmedi). Tüm yeni dosyalar `hizli/` altında (uygulama, n8n akışı
+  ve bu teslim belgelerinin tamamı tek klasörde toplandı).
 - `app/js/data.js` içindeki `SAMPLE_SCORES` yeni sürüme **taşınmadı**;
   `hizli/js/data.js` sıfırdan, boş cevaplarla başlar.
 - Hiçbir gerçek e-posta gönderilmedi, hiçbir şifre/API anahtarı/webhook
@@ -141,6 +141,51 @@ mimari başka bir şeye bağlı değil.
   Kontrolü, Puanları Yeniden Hesapla, Rapor HTML Oluştur) Node.js ile
   izole çalıştırılıp hem sözdizimi hem çıktı doğruluğu açısından test
   edildi; puanlama sonucu `hizli/js/scoring.js` ile birebir karşılaştırıldı.
-- Gerçek bir n8n/SMTP/MailerLite hesabına karşı canlı test
-  **yapılamamıştır** (bu ortamda böyle bir hesap/erişim yok). Ayrıntılı
-  liste `KURULUM.md` sonunda.
+- n8n akışı, **gerçek bir n8n 2.50.20 kurulumuna içe aktarılıp yayınlanarak**
+  (sahte yerel SMTP ve MailerLite sunucularına karşı) 6 senaryoyla uçtan
+  uca canlı test edildi; sonuçlar (6/6 doğru satır, 12/12 doğru e-posta,
+  3/3 doğru MailerLite çağrısı, reddedilen 3 isteğin hiçbir iz
+  bırakmaması) `KURULUM.md`'de ayrıntılı listelenmiştir. Sadece gerçek
+  bir SMTP/MailerLite hesabıyla canlı gönderim test edilemedi (bu ortamda
+  erişim yok); mantık sahte sunucularla doğrulandı.
+
+## PR İncelemesi Sonrası Düzeltmeler (Bu Depoyu Gerçek n8n'de Test Ederken Bulunanlar)
+
+Önceki turda n8n'e hiç içe aktarılıp çalıştırılmamıştı; bu turda gerçek bir
+n8n kurulup akış fiilen çalıştırılınca şu hatalar bulundu ve düzeltildi:
+
+1. **Node adı uyuşmazlığı:** "Hız Sınırı Kontrolü" node'u `$('Dogrula ve
+   Anti-Spam')` (ASCII, ğ harfi olmadan) referansı veriyordu; gerçek node
+   adı "Doğrula ve Anti-Spam" (ğ ile). n8n'de bu referans sessizce
+   bulunamaz hataları üretirdi. Düzeltildi ve bir regresyon testi eklendi.
+2. **Data Table parametreleri yanlıştı:** `operation: "getRows"` diye bir
+   işlem yok (doğrusu `"get"` + `returnAll: true`); `tableId` diye bir
+   alan yok (doğrusu `dataTableId`, bir resourceLocator nesnesi:
+   `{__rl:true, mode:"name", value:"..."}`). Bunlar gerçek n8n kaynak
+   kodu incelenerek (bir alt-ajan aracılığıyla) doğrulandı ve düzeltildi.
+3. **Boş sonuçta akış duruyordu:** "Son Başvuruları Getir" (Data Table
+   `get`) eşleşen satır bulamadığında n8n o node'dan **sıfır öğe**
+   döndürür ve varsayılan olarak sonraki node hiç çalışmaz. `alwaysOutputData: true`
+   eklenerek (her n8n node'unda kullanılabilen genel bir ayar) bu
+   engellendi; yeni bir e-posta ilk kez geldiğinde akışın durmaması
+   sağlandı.
+4. **Paralel dallanma kaynaklı veri kaybı:** "Başvuruyu Kaydet" (Data
+   Table insert) ve "Ziyaretçiye Rapor Gönder" (Email) node'ları,
+   çıktılarını KENDİ şekillerine (kaydedilen satır / gönderim sonucu)
+   dönüştürüyor ve bu, zincirleme bağlı oldukları sonraki node'ların
+   puanlama/bülten-onayı verisine erişimini kaybettiriyordu. Çözüm: bu
+   iki node'u, verinin asıl kaynağından (sırasıyla "Puanları Yeniden
+   Hesapla" ve "Rapor HTML Oluştur") **paralel** besleyip, hiçbir
+   downstream node'un bunların çıktısına bağımlı olmamasını sağladık.
+5. **MailerLite JSON gövdesi hiç gönderilmiyordu:** `jsonBody` alanı
+   doluydu ama HTTP Request node'unda `specifyBody: "json"` eksikti; bu
+   olmadan node varsayılan "Using Fields Below" moduna düşüp boş bir
+   `{"":""}` gövdesi gönderiyordu. Ayrıca JSON gövdesi içinde tekil alan
+   değerleri için n8n söz dizimi `"{{ifade}}"` şeklindedir (başında `=`
+   OLMADAN); `="={{ifade}}"` yazılırsa değerin başına literal bir `=`
+   karakteri eklenir. İkisi de düzeltilip gerçek bir MailerLite isteğiyle
+   (sahte sunucuya karşı) doğru gövdeyle teyit edildi.
+6. **Data Table node sürüm bağımlılığı:** İlk denemede kurulan n8n sürümü
+   (1.123.112, "rc" etiketi) Data Table node'unu hiç tanımıyordu ("Install
+   this node to use it" hatası); n8n 2.50.20'ye geçilince sorun kalktı.
+   Bu bulgu `KURULUM.md`'ye not edildi.

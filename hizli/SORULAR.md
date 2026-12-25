@@ -1,11 +1,12 @@
 # Seçilen 42 Soru (Hızlı Değerlendirme)
 
-Orijinal `app/js/data.js` dosyasındaki 21 konu başlığından, her birinin en iyi temsil eden ve dışarıdan (yalın/lean uzmanı olmayan) bir yöneticinin de cevaplayabileceği 2 sorusu seçilmiştir. Anlam değiştirilmemiş, yalnızca aşağıda listelenen 4 metinde yazım/biçim düzeltmesi yapılmıştır.
+Orijinal `app/js/data.js` dosyasındaki 21 konu başlığından, her birinin en iyi temsil eden ve dışarıdan (yalın/lean uzmanı olmayan) bir yöneticinin de cevaplayabileceği 2 sorusu seçilmiştir. Anlam değiştirilmemiş, yalnızca aşağıda listelenen metinlerde yazım/biçim düzeltmesi yapılmıştır.
 
 ## Metin Düzeltmeleri
 
 | Soru No | Eski | Yeni | Gerekçe |
 |---|---|---|---|
+| 1.1 | Üst yönetimin sürekli gelişim aktivitelerine desteği ve katılımı var (Sunuş, ödül töreni ,eğitim, iyileştirme faaliyetlerinin periyodik takibi,v.b etkinliklere katılımı oranı-haftalık zaman %si) | Üst yönetimin sürekli gelişim aktivitelerine desteği ve katılımı var (Sunuş, ödül töreni, eğitim, iyileştirme faaliyetlerinin periyodik takibi, v.b. etkinliklere katılımı oranı-haftalık zaman %si) | Virgülden önceki fazla boşluk ve virgülden sonraki eksik boşluk düzeltildi; "v.b" diğer sorularla tutarlı olacak şekilde "v.b." yapıldı. |
 | 12.1 | Operatörün günlük temizlik, yağlama, bakım, ekipman kontrolü standartları var (otonom bakım seviyesi ) | Operatörün günlük temizlik, yağlama, bakım, ekipman kontrolü standartları var (otonom bakım seviyesi) | Kapanış parantezinden önceki fazla boşluk kaldırıldı. |
 | 16.1 | Şirketin açıkça tanımlanmış bir çevre politikası var mı? Enerji yönetimi ve tasarrufuna yönelik özel bir politika var mı? | Şirketin açıkça tanımlanmış bir çevre politikası var mı? Enerji yönetimi ve tasarrufuna yönelik özel bir politika var mı? | Orijinal hücredeki satır sonu, tek okunabilir cümle olacak şekilde boşlukla birleştirildi (anlam değişmedi). |
 | 17.1 | Her yeni ekipman alımı/üretimi söz konusu olduğunda FCNA (Fonksiyon/Maliyet/ihtiyaç Analizi) çalışması yapılıyor | Her yeni ekipman alımı/üretimi söz konusu olduğunda FCNA (Fonksiyon/Maliyet/İhtiyaç Analizi) çalışması yapılıyor | Kısaltma açılımındaki tutarsız küçük harf (ihtiyaç) büyük harfe düzeltildi. |
@@ -15,7 +16,7 @@ Orijinal `app/js/data.js` dosyasındaki 21 konu başlığından, her birinin en 
 
 ### 1. Yönetim
 
-- **1.1** (hedef 3/4): Üst yönetimin sürekli gelişim aktivitelerine desteği ve katılımı var (Sunuş, ödül töreni ,eğitim, iyileştirme faaliyetlerinin periyodik takibi,v.b etkinliklere katılımı oranı-haftalık zaman %si)
+- **1.1** (hedef 3/4): Üst yönetimin sürekli gelişim aktivitelerine desteği ve katılımı var (Sunuş, ödül töreni, eğitim, iyileştirme faaliyetlerinin periyodik takibi, v.b. etkinliklere katılımı oranı-haftalık zaman %si)
 - **1.4** (hedef 3/4): Şirket hedefleri gözden geçiriliyor ve aksiyonlar alınıyor
 
 ### 2. Standart İş
